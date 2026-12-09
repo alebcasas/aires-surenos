@@ -387,7 +387,6 @@
         serverTimestamp
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    // Reemplazá estos valores por los de tu proyecto en Firebase
     const firebaseConfig = {
         apiKey: "AIzaSyC86dR65Vv7_13ooSqHJPQYLixKtD8QSMw",
         authDomain: "traslados-ivan.firebaseapp.com",
@@ -444,3 +443,109 @@
             const estrellasHTML = "★".repeat(estrellasNum) + "☆".repeat(5 - estrellasNum);
 
             const card = document.createElement("article");
+            card.className = `review-card ${esElMasNuevo ? "featured" : ""}`;
+            card.innerHTML = `
+                <div class="review-header">
+                    <div>
+                        <span class="reviewer-name">${escaparHTML(item.nombre || "Pasajero")}</span>
+                        ${esElMasNuevo ? '<span class="badge-new">Más reciente</span>' : ""}
+                    </div>
+                    <div class="review-stars">${estrellasHTML}</div>
+                </div>
+                <p class="review-text">${escaparHTML(item.texto || "")}</p>
+                <span class="review-date">${formatearFecha(item.createdAt)}</span>
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    function actualizarEstrellasVisuales(valor) {
+        stars.forEach((s) => {
+            const v = parseInt(s.getAttribute("data-value"), 10);
+            s.classList.toggle("selected", v <= valor);
+        });
+    }
+
+    function validarFormulario() {
+        const nombre = nombreInput.value.trim();
+        const experiencia = experienciaInput.value.trim();
+        btnFinalizar.disabled = !(nombre.length > 0 && experiencia.length > 0 && ratingSeleccionado > 0) || guardando;
+    }
+
+    stars.forEach((star) => {
+        star.addEventListener("click", () => {
+            ratingSeleccionado = parseInt(star.getAttribute("data-value"), 10);
+            actualizarEstrellasVisuales(ratingSeleccionado);
+            validarFormulario();
+        });
+    });
+
+    nombreInput.addEventListener("input", validarFormulario);
+
+    experienciaInput.addEventListener("input", () => {
+        charCount.textContent = experienciaInput.value.length;
+        validarFormulario();
+    });
+
+    document.getElementById("btn-abrir-form").addEventListener("click", () => {
+        formSection.classList.add("active");
+        formSection.scrollIntoView({ behavior: "smooth" });
+    });
+
+    document.getElementById("btn-cancelar").addEventListener("click", () => {
+        formSection.classList.remove("active");
+    });
+
+    document.getElementById("btn-ir-experiencias").addEventListener("click", () => {
+        document.getElementById("experiencias").scrollIntoView({ behavior: "smooth" });
+    });
+
+    btnFinalizar.addEventListener("click", async () => {
+        const nombre = nombreInput.value.trim();
+        const texto = experienciaInput.value.trim();
+        if (!nombre || !texto || ratingSeleccionado < 1 || guardando) return;
+
+        guardando = true;
+        btnFinalizar.disabled = true;
+        btnFinalizar.textContent = "Guardando...";
+
+        try {
+            await addDoc(resenasRef, {
+                nombre,
+                estrellas: ratingSeleccionado,
+                texto,
+                createdAt: serverTimestamp()
+            });
+
+            nombreInput.value = "";
+            experienciaInput.value = "";
+            ratingSeleccionado = 0;
+            actualizarEstrellasVisuales(0);
+            charCount.textContent = "0";
+            formSection.classList.remove("active");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        } catch (err) {
+            console.error(err);
+            alert("No se pudo guardar el comentario. Revisá tu conexión o las reglas de Firestore.");
+        } finally {
+            guardando = false;
+            btnFinalizar.textContent = "Finalizar";
+            validarFormulario();
+        }
+    });
+
+    const q = query(resenasRef, orderBy("createdAt", "desc"));
+    onSnapshot(
+        q,
+        (snapshot) => {
+            renderizarComentarios(snapshot.docs);
+        },
+        (error) => {
+            console.error(error);
+            grid.innerHTML = '<p class="status-msg">Error al cargar las experiencias.</p>';
+        }
+    );
+</script>
+
+</body>
+</html>
