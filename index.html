@@ -44,7 +44,7 @@
 
         .hero {
             background: var(--card-bg);
-            padding: 28px 24px 32px;
+            padding: 0 0 32px;
             border-radius: 20px;
             box-shadow: 0 12px 28px -8px rgba(15, 59, 125, 0.14);
             text-align: center;
@@ -54,14 +54,72 @@
             overflow: hidden;
         }
 
-        .hero::before {
-            content: "";
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 6px;
-            background: linear-gradient(90deg, var(--navy), var(--primary), var(--sky-accent));
+        /* Listón animado superior (de derecha a izquierda) */
+        .rating-ribbon {
+            background: linear-gradient(90deg, var(--navy) 0%, var(--primary) 50%, var(--navy) 100%);
+            color: #ffffff;
+            padding: 10px 0;
+            overflow: hidden;
+            white-space: nowrap;
+            border-bottom: 2px solid var(--sky-accent);
+            box-shadow: 0 4px 12px rgba(15, 59, 125, 0.18);
+            margin-bottom: 24px;
+            position: relative;
+        }
+
+        .ribbon-track {
+            display: inline-flex;
+            align-items: center;
+            width: max-content;
+            animation: marquee-rtl 22s linear infinite;
+        }
+
+        .rating-ribbon:hover .ribbon-track {
+            animation-play-state: paused;
+        }
+
+        .ribbon-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding-right: 48px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+        }
+
+        .ribbon-stars {
+            color: #fbbf24;
+            font-size: 1rem;
+            letter-spacing: 1px;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+        }
+
+        .ribbon-highlight {
+            background: rgba(255, 255, 255, 0.16);
+            color: #fde68a;
+            padding: 2px 9px;
+            border-radius: 99px;
+            font-weight: 800;
+        }
+
+        .ribbon-sep {
+            color: var(--sky-accent);
+            opacity: 0.85;
+            margin-left: 16px;
+        }
+
+        @keyframes marquee-rtl {
+            0% {
+                transform: translateX(0);
+            }
+            100% {
+                transform: translateX(-50%);
+            }
+        }
+
+        .hero-inner {
+            padding: 0 24px;
         }
 
         .brand-banner {
@@ -342,18 +400,36 @@
 
 <div class="container">
     <header class="hero" id="inicio">
-        <div class="brand-banner">
-            <img
-                src="logo-aires-surenos.jpg"
-                alt="Aires Sureños - Traslados Privados"
-                class="brand-logo-img"
-            >
+        <!-- Listón animado con cálculo en tiempo real -->
+        <div class="rating-ribbon" aria-label="Calificación de viajeros">
+            <div class="ribbon-track" id="ribbon-track">
+                <span class="ribbon-item">
+                    <span class="ribbon-stars">★★★★★</span>
+                    <span>Cargando calificaciones de nuestros viajeros...</span>
+                    <span class="ribbon-sep">✦</span>
+                </span>
+                <span class="ribbon-item" aria-hidden="true">
+                    <span class="ribbon-stars">★★★★★</span>
+                    <span>Cargando calificaciones de nuestros viajeros...</span>
+                    <span class="ribbon-sep">✦</span>
+                </span>
+            </div>
         </div>
 
-        <p>¡Gracias por viajar conmigo! Tu opinión es fundamental para seguir brindando un servicio de viajes y traslados seguro, puntual y cómodo a cualquier punto del país.</p>
-        <div class="btn-group">
-            <button type="button" class="btn-primary" id="btn-abrir-form">Dejar comentario</button>
-            <button type="button" class="btn-secondary" id="btn-ir-experiencias">Conocer experiencias de otros Usuarios</button>
+        <div class="hero-inner">
+            <div class="brand-banner">
+                <img
+                    src="logo-aires-surenos.jpg"
+                    alt="Aires Sureños - Traslados Privados"
+                    class="brand-logo-img"
+                >
+            </div>
+
+            <p>¡Gracias por viajar conmigo! Tu opinión es fundamental para seguir brindando un servicio de viajes y traslados seguro, puntual y cómodo a cualquier punto del país.</p>
+            <div class="btn-group">
+                <button type="button" class="btn-primary" id="btn-abrir-form">Dejar comentario</button>
+                <button type="button" class="btn-secondary" id="btn-ir-experiencias">Conocer experiencias de otros Usuarios</button>
+            </div>
         </div>
     </header>
 
@@ -438,6 +514,7 @@
     const btnFinalizar = document.getElementById("btn-finalizar");
     const formSection = document.getElementById("formulario-seccion");
     const grid = document.getElementById("reviews-grid");
+    const ribbonTrack = document.getElementById("ribbon-track");
 
     function escaparHTML(str) {
         const div = document.createElement("div");
@@ -454,6 +531,50 @@
             month: "short",
             year: "numeric"
         });
+    }
+
+    function actualizarListonCalificaciones(docs) {
+        const total = docs.length;
+
+        if (total === 0) {
+            const bloqueVacio = `
+                <span class="ribbon-item">
+                    <span class="ribbon-stars">★★★★★</span>
+                    <span>Viajes y traslados privados a todo el país — ¡Dejanos tu calificación!</span>
+                    <span class="ribbon-sep">✦</span>
+                </span>
+            `;
+            ribbonTrack.innerHTML = bloqueVacio.repeat(4);
+            return;
+        }
+
+        let sumaEstrellas = 0;
+        let cantidadCincoEstrellas = 0;
+
+        docs.forEach((docSnap) => {
+            const est = Number(docSnap.data().estrellas) || 5;
+            sumaEstrellas += est;
+            if (est === 5) {
+                cantidadCincoEstrellas++;
+            }
+        });
+
+        const porcentajeCinco = Math.round((cantidadCincoEstrellas / total) * 100);
+        const promedio = (sumaEstrellas / total).toFixed(1).replace(".", ",");
+        const textoViajeros = total === 1 ? "1 viajero" : `${total} viajeros`;
+
+        const bloque = `
+            <span class="ribbon-item">
+                <span class="ribbon-stars">★★★★★</span>
+                <span>El <span class="ribbon-highlight">${porcentajeCinco}%</span> de los viajantes calificaron el servicio con 5 estrellas</span>
+                <span class="ribbon-sep">✦</span>
+                <span>Promedio general: <span class="ribbon-highlight">${promedio} / 5</span> (${textoViajeros})</span>
+                <span class="ribbon-sep">✦</span>
+            </span>
+        `;
+
+        // Se repite 4 veces para asegurar un bucle continuo sin cortes en cualquier pantalla
+        ribbonTrack.innerHTML = bloque.repeat(4);
     }
 
     function renderizarComentarios(docs) {
@@ -566,6 +687,7 @@
     onSnapshot(
         q,
         (snapshot) => {
+            actualizarListonCalificaciones(snapshot.docs);
             renderizarComentarios(snapshot.docs);
         },
         (error) => {
